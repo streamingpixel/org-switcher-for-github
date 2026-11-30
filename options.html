@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 16px; min-width: 340px; }
+    textarea { width: 100%; height: 100px; font: 13px ui-monospace, monospace; }
+    p { color: #666; }
+  </style>
+</head>
+<body>
+  <p>Your organizations are read from github.com/settings/organizations and refreshed daily.</p>
+  <label for="orgs"><strong>Extra accounts</strong> (one per line, as in the URL)</label>
+  <textarea id="orgs"></textarea>
+  <button id="save">Save</button>
+  <button id="refresh">Re-detect organizations</button>
+  <span id="status"></span>
+  <script src="options.js"></script>
+</body>
+</html>
