@@ -6,8 +6,8 @@ A Chrome extension that makes it quick to jump between your GitHub organizations
 
 ## What it does
 
-- **Org switcher:** a ▾ next to the owner name in the header breadcrumb lists your organizations. Type to search repositories across all of them at once.
-- **Repository picker on org pages:** a "Repositories ▾" crumb after the org name opens the org's full repository list with a filter, sorted by last update.
+- **Org switcher:** a ▾ next to the owner name in the header breadcrumb lists your organizations and your personal account. Type to search repositories across all of them at once.
+- **Repository picker on org pages and your profile:** a "Repositories ▾" crumb after the owner name opens the owner's full repository list with a filter, sorted by last update.
 
 Keyboard: ↑/↓ to move, Enter to open, Cmd/Ctrl+Enter to open in a new tab, Esc to close.
 
@@ -15,7 +15,7 @@ Your organizations are detected from github.com/settings/organizations using you
 
 ## Install
 
-1. Clone or download this repository.
+1. Download the zip from the [latest release](../../releases/latest) and unzip it, or clone this repository.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select the repository folder.
 
@@ -23,5 +23,5 @@ To update, pull the latest changes, click the reload icon on the extension's car
 
 ## Limitations
 
-- The repository picker only appears on organization pages, not on personal profiles.
+- The repository picker appears on organization pages and your own profile, not on other people's profiles.
 - github.com only; GitHub Enterprise is not supported.

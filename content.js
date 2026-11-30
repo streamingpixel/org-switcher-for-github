@@ -1,7 +1,7 @@
 // Adds two pickers to GitHub's header breadcrumb:
 //  - an org switcher next to the owner crumb, on every page that has one
-//  - a full repository picker after the org crumb on org pages, where the
-//    built-in repo picker would sit on a repo page
+//  - a full repository picker after the owner crumb on org pages and your own
+//    profile, where the built-in repo picker would sit on a repo page
 // All data comes from github.com with the existing session, so no token is needed.
 
 const ORG_BUTTON_ID = "gos-org-button";
@@ -42,8 +42,13 @@ async function getOrgs() {
     }
     if (found.length) chrome.storage.local.set({ orgCache: { at: Date.now(), orgs: found } });
   }
-  const all = [...found, ...extraOrgs];
+  const all = [...found, ...extraOrgs, ...(viewerLogin() ? [viewerLogin()] : [])];
   return [...new Map(all.map((o) => [o.toLowerCase(), o])).values()];
+}
+
+// The signed-in user, so the personal account can sit next to the orgs.
+function viewerLogin() {
+  return document.querySelector('meta[name="user-login"]')?.content || "";
 }
 
 // Search used by the org switcher. This is the endpoint behind GitHub's own repo picker.
@@ -74,16 +79,12 @@ async function fetchRepoPage(org, page) {
   return (await res.json()).payload.orgReposPageRoute;
 }
 
-async function allRepos(org) {
-  const key = `gos-repos:${org.toLowerCase()}`;
-  const cached = JSON.parse(sessionStorage.getItem(key) || "null");
-  if (cached && Date.now() - cached.at < REPO_CACHE_MS) return cached.repos;
-
+async function orgRepos(org) {
   const first = await fetchRepoPage(org, 1);
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, first.pageCount - 1) }, (_, i) => fetchRepoPage(org, i + 2))
   );
-  const repos = [first, ...rest]
+  return [first, ...rest]
     .flatMap((p) => p.repositories)
     .map((r) => ({
       name: r.name,
@@ -91,6 +92,42 @@ async function allRepos(org) {
       description: r.description || "",
       badge: /^public$/i.test(r.type) ? "" : r.type.toLowerCase(),
     }));
+}
+
+// User profiles only render their repository tab as HTML, so scrape it page by page.
+async function userRepos(user) {
+  const repos = [];
+  for (let page = 1; page <= 20; page++) {
+    const res = await fetch(`/${encodeURIComponent(user)}?tab=repositories&page=${page}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    for (const li of doc.querySelectorAll("#user-repositories-list li")) {
+      const link = li.querySelector('[itemprop="name codeRepository"]');
+      if (!link) continue;
+      const label = li.querySelector(".Label")?.textContent.trim() || "";
+      repos.push({
+        name: link.textContent.trim(),
+        href: link.getAttribute("href"),
+        description: li.querySelector('[itemprop="description"]')?.textContent.trim() || "",
+        badge: /^public$/i.test(label) ? "" : label.toLowerCase(),
+      });
+    }
+    if (!doc.querySelector('a.next_page, .pagination a[rel="next"]')) break;
+  }
+  return repos;
+}
+
+async function allRepos(owner) {
+  const key = `gos-repos:${owner.toLowerCase()}`;
+  const cached = JSON.parse(sessionStorage.getItem(key) || "null");
+  if (cached && Date.now() - cached.at < REPO_CACHE_MS) return cached.repos;
+
+  let repos;
+  try {
+    repos = await orgRepos(owner);
+  } catch {
+    repos = await userRepos(owner);
+  }
   sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), repos }));
   return repos;
 }
@@ -202,7 +239,10 @@ function orgRow(org, current) {
   img.src = `https://github.com/${encodeURIComponent(org)}.png?size=40`;
   img.alt = "";
   a.append(img, el("span", "gos-name", org));
-  if (current) a.append(el("span", "gos-tag", "current"));
+  const personal = org.toLowerCase() === viewerLogin().toLowerCase();
+  if (current || personal) {
+    a.append(el("span", "gos-tag", [current && "current", personal && "personal"].filter(Boolean).join(", ")));
+  }
   return a;
 }
 
@@ -306,7 +346,7 @@ function inject() {
     ownerLi.appendChild(btn);
   }
 
-  // On org pages the owner is the only crumb, so offer a repo picker after it.
+  // On org and profile pages the owner is the only crumb, so offer a repo picker after it.
   // The meta tag can be stale after client-side navigation, so known orgs count too.
   const isOrgPage =
     !nav.querySelector('li[data-index="1"]') &&
