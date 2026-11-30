@@ -111,6 +111,15 @@ nav[aria-label="Breadcrumbs"] li.gos-repo-crumb {
   border-radius: 4px;
 }
 
+#gos-panel .gos-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--fgColor-muted, #8b949e);
+}
+
 #gos-panel .gos-indent {
   padding-left: 36px;
 }

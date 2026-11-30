@@ -246,6 +246,19 @@ function orgRow(org, current) {
   return a;
 }
 
+const HOME_ICON =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.906.664a1.749 1.749 0 0 1 2.187 0l5.25 4.2c.415.332.657.835.657 1.367v7.019A1.75 1.75 0 0 1 13.25 15h-3.5a.75.75 0 0 1-.75-.75V9H7v5.25a.75.75 0 0 1-.75.75h-3.5A1.75 1.75 0 0 1 1 13.25V6.23c0-.531.242-1.034.657-1.366l5.25-4.2Zm1.25 1.171a.25.25 0 0 0-.312 0l-5.25 4.2a.25.25 0 0 0-.094.196v7.019c0 .138.112.25.25.25H5.5V8.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75v5.25h2.75a.25.25 0 0 0 .25-.25V6.23a.25.25 0 0 0-.094-.195Z"/></svg>';
+
+function dashboardRow(current) {
+  const a = el("a", "gos-org gos-item");
+  a.href = "/";
+  const icon = el("span", "gos-icon");
+  icon.innerHTML = HOME_ICON;
+  a.append(icon, el("span", "gos-name", "Dashboard"));
+  if (current) a.append(el("span", "gos-tag", "current"));
+  return a;
+}
+
 function repoRow(repo, indent) {
   const a = el("a", `gos-repo gos-item${indent ? " gos-indent" : ""}`);
   a.href = repo.href;
@@ -258,7 +271,14 @@ function repoRow(repo, indent) {
 // ---------------------------------------------------------------------------
 // Pickers
 
+// The personal dashboard and the per-org dashboards (/orgs/<org>/dashboard) share the
+// same "Dashboard" crumb, so they all count as the dashboard.
+function onDashboard() {
+  return /^\/(dashboard\/?)?$|^\/orgs\/[^/]+\/dashboard/.test(location.pathname);
+}
+
 function currentOwner() {
+  if (onDashboard()) return "";
   return (location.pathname.split("/")[1] === "orgs" ? location.pathname.split("/")[2] : location.pathname.split("/")[1]) || "";
 }
 
@@ -274,10 +294,12 @@ function openOrgPicker(btn) {
     // Put the orgs you are not in first, since those are the switch targets.
     const ordered = [...orgs].sort((a, b) => (a.toLowerCase() === here) - (b.toLowerCase() === here));
     if (!query) {
+      list.append(dashboardRow(onDashboard()));
       ordered.forEach((o) => list.append(orgRow(o, o.toLowerCase() === here)));
       return;
     }
     const q = query.toLowerCase();
+    if ("dashboard".startsWith(q)) list.append(dashboardRow(onDashboard()));
     const results = await Promise.all(ordered.map((o) => searchRepos(o, query)));
     ordered.forEach((org, i) => {
       const repos = results[i].slice(0, 5);
@@ -337,14 +359,18 @@ function inject() {
   const nav = document.querySelector('nav[aria-label="Breadcrumbs"]');
   const ownerLi = nav?.querySelector('li[data-index="0"]');
   if (!ownerLi) return;
-  const org = ownerLi.querySelector("a")?.getAttribute("href")?.slice(1);
-  if (!org || org.includes("/")) return;
+  const href = ownerLi.querySelector("a")?.getAttribute("href") || "";
+  const isDashboard = href === "/" || href === `${location.origin}/`;
+  const org = href.slice(1);
+  if (!isDashboard && (!org || org.includes("/"))) return;
 
   if (!ownerLi.querySelector(`#${ORG_BUTTON_ID}`)) {
     const btn = makeButton(ORG_BUTTON_ID, "Switch organization", CARET);
     btn.addEventListener("click", togglePanel(btn, openOrgPicker));
     ownerLi.appendChild(btn);
   }
+  // The dashboard has no owner, so it only gets the org switcher.
+  if (isDashboard) return;
 
   // On org and profile pages the owner is the only crumb, so offer a repo picker after it.
   // The meta tag can be stale after client-side navigation, so known orgs count too.
